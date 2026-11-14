@@ -53,3 +53,6 @@ dkms.conf
 
 # debug information files
 *.dwo
+priv_key.h
+*.pem
+*.der
