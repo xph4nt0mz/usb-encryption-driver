@@ -7,6 +7,7 @@
 #include "crypto_core.h"
 #include "enc_ioctl.h"
 #include <linux/mutex.h>
+#include "autoenc.h"
 
 #define MAJOR_NUM 255
 #define DEVICE_NAME "mydriver"
@@ -161,11 +162,13 @@ static int __init mydriver_init(void) {
         printk(KERN_ALERT "mydriver: failed to register device (%d)\n", ret);
         return ret;
     }
+autoenc_start();
     printk(KERN_INFO "mydriver: loaded successfully\n");
     return 0;
 }
 
 static void __exit mydriver_exit(void) {
+autoenc_stop();
     kfree_sensitive (in_buf);	
     kfree_sensitive (out_buf);
     kfree_sensitive (priv_key);
