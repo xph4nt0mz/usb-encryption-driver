@@ -1,4 +1,5 @@
-obj-m += mydriver.o
+obj-m += encdriver.o
+encdriver-y := mydriver.o crypto_core.o
 
 all:
 	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) modules

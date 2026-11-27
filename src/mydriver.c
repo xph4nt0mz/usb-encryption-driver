@@ -4,6 +4,7 @@
 #include <linux/fs.h>
 #include <linux/uaccess.h>
 #include <linux/slab.h>
+#include "crypto_core.h"
 
 #define MAJOR_NUM 255
 #define DEVICE_NAME "mydriver"
@@ -12,20 +13,44 @@
 static u8 *in_buf = NULL; /*whole file built chunck by chunck */
 static size_t in_len = 0; /*bytes stored so far */
 
+static u8 *out_buf = NULL;
+static size_t out_len = 0;
+static bool tooBig = false;
 
 static int my_open(struct inode *inode, struct file *pfile) {
     if (pfile->f_mode & FMODE_WRITE) {
 	kfree_sensitive (in_buf);
 	in_buf = NULL;
 	in_len = 0;
+	tooBig = false;
     }	
     printk(KERN_INFO "mydriver: device opened\n");
     return 0;
 }
 
-static int my_release(struct inode *inode, struct file *file) {
-    printk(KERN_INFO "mydriver: device closed\n");
-    return 0;
+static int my_release(struct inode *inode, struct file *pfile) {
+    if ((pfile->f_mode & FMODE_WRITE) && in_len > 0 && !tooBig) {
+	int ret;
+
+	kfree_sensitive (out_buf); /*drop any previous result*/
+	out_buf = NULL;
+	out_len = 0;
+
+	ret = encrypt_buffer (in_buf, in_len, &out_buf, &out_len);
+	if (ret) {
+		printk (KERN_ERR "mydriver: encryption failed: (%d)\n",ret);
+	} else {
+		 printk (KERN_INFO "mydriver: encrypted %zu -> %zu bytes \n", in_len, out_len);
+	}
+
+	kfree_sensitive (in_buf); /*wipe the plaintext*/
+
+	in_buf = NULL;
+	in_len = 0;
+	}
+
+	printk (KERN_INFO "mydriver: device closed\n");
+	return 0;	
 }
 
 static ssize_t my_read(struct file *file, char __user *buf, size_t len, loff_t *offset) {
@@ -35,7 +60,10 @@ static ssize_t my_read(struct file *file, char __user *buf, size_t len, loff_t *
 
 static ssize_t my_write (struct file *fileP, const char __user *buf,size_t count, loff_t *fpos) {
   u8 *newbuf;
-  if (in_len + count > MAX_FILE_SIZE) return -EFBIG; /*file too big*/
+  if (in_len + count > MAX_FILE_SIZE) {
+	  tooBig = true;
+	  return -EFBIG; /*file too big*/
+	}
 
   newbuf = krealloc (in_buf, in_len + count, GFP_KERNEL);
   if (!newbuf)  return -ENOMEM;
@@ -70,6 +98,7 @@ static int __init mydriver_init(void) {
 
 static void __exit mydriver_exit(void) {
     kfree_sensitive (in_buf);	
+    kfree_sensitive (out_buf);
     unregister_chrdev(MAJOR_NUM, DEVICE_NAME);
     printk(KERN_INFO "mydriver: unloaded successfully\n");
 }
