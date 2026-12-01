@@ -5,10 +5,13 @@
 #include <linux/uaccess.h>
 #include <linux/slab.h>
 #include "crypto_core.h"
+#include <linux/mutex.h>
 
 #define MAJOR_NUM 255
 #define DEVICE_NAME "mydriver"
 #define MAX_FILE_SIZE (4 * 1024 * 1024) /*4mb cap space*/
+
+static DEFINE_MUTEX (dev_lock);
 
 static u8 *in_buf = NULL; /*whole file built chunck by chunck */
 static size_t in_len = 0; /*bytes stored so far */
@@ -18,6 +21,10 @@ static size_t out_len = 0;
 static bool tooBig = false;
 
 static int my_open(struct inode *inode, struct file *pfile) {
+
+    if (!mutex_trylock(&dev_lock))
+    return -EBUSY;   
+
     if (pfile->f_mode & FMODE_WRITE) {
 	kfree_sensitive (in_buf);
 	in_buf = NULL;
@@ -50,6 +57,8 @@ static int my_release(struct inode *inode, struct file *pfile) {
 	}
 
 	printk (KERN_INFO "mydriver: device closed\n");
+
+        mutex_unlock(&dev_lock);
 	return 0;	
 }
 
