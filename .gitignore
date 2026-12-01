@@ -56,3 +56,5 @@ dkms.conf
 priv_key.h
 *.pem
 *.der
+*.der
+src/setKey
