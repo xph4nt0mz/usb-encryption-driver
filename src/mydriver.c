@@ -54,8 +54,19 @@ static int my_release(struct inode *inode, struct file *pfile) {
 }
 
 static ssize_t my_read(struct file *file, char __user *buf, size_t len, loff_t *offset) {
-    printk(KERN_INFO "mydriver: read called\n");
-    return 0;
+    size_t remaining, n;
+    
+    if (!out_buf || *offset >= out_len) return 0; /* nothing left, EOF */
+
+    remaining =  out_len - *offset;
+    n = len < remaining ? len : remaining; /*don't read past the end*/
+    
+    if (copy_to_user (buf, out_buf + *offset, n)) return -EFAULT;
+
+    *offset += n;
+    printk(KERN_INFO "mydriver: read %zu bytes (pos %lld of %zu)\n",
+           n, *offset, out_len);
+    return n;
 }
 
 static ssize_t my_write (struct file *fileP, const char __user *buf,size_t count, loff_t *fpos) {
