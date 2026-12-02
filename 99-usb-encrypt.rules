@@ -1,0 +1,3 @@
+# When a USB stick partition (e.g. sda1) is plugged in, ask systemd to start
+# usb-encrypt@sda1.service. systemd stops it again when the stick is removed.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{DEVTYPE}=="partition", TAG+="systemd", ENV{SYSTEMD_WANTS}+="usb-encrypt@%k.service"

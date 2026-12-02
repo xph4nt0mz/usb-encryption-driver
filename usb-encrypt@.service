@@ -1,0 +1,14 @@
+[Unit]
+Description=Auto-encrypt helper for USB partition /dev/%i
+# Tie this service to the USB device: unplug -> service stops automatically
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=simple
+ExecStartPre=/usr/local/bin/usb-mount.sh mount %i
+ExecStart=/usr/local/bin/usb-watcher
+ExecStopPost=/usr/local/bin/usb-mount.sh unmount %i
+
+[Install]
+WantedBy=multi-user.target
